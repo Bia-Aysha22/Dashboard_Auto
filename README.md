@@ -1,2 +1,159 @@
-# Dashboard_Auto
- Rodar com "streamlit run app.py"
+# 📊 Dashboard Automático
+
+Transforme qualquer planilha em um painel interativo, sem programar.
+Arraste um arquivo **.xlsx**, **.xls** ou **.csv** e o painel monta sozinho os indicadores, os gráficos, os filtros e a tabela.
+
+Tudo roda **no seu computador**: a planilha não é enviada para a internet.
+
+![Painel no modo claro](docs/painel-claro.jpg)
+
+<table>
+  <tr>
+    <td><img src="docs/tela-inicial-noturno.jpg" alt="Tela inicial no modo noturno"></td>
+    <td><img src="docs/painel-noturno.jpg" alt="Painel no modo noturno"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Tela inicial — modo noturno</sub></td>
+    <td align="center"><sub>Painel — modo noturno</sub></td>
+  </tr>
+</table>
+
+<sub>As imagens usam uma planilha de vendas fictícia.</sub>
+
+---
+
+## 🚀 Como usar (passo a passo)
+
+### 1. Instale o Python (só na primeira vez)
+
+1. Baixe o Python em **<https://www.python.org/downloads/>** (botão amarelo).
+2. Durante a instalação, **marque a caixa "Add python.exe to PATH"**. Esse passo é importante.
+3. Termine a instalação normalmente.
+
+### 2. Abra o painel
+
+1. Extraia **toda** a pasta do ZIP (clique com o botão direito → *Extrair tudo*). Não rode de dentro do ZIP.
+2. Dê dois cliques em **`Iniciar_Dashboard.bat`**.
+3. Na primeira vez, ele instala sozinho o que precisa. Isso pode levar alguns minutos.
+4. O navegador abre com o painel. É só **arrastar a planilha** para a área indicada.
+
+### 3. Para fechar
+
+O painel fica rodando numa janela **minimizada** na barra de tarefas, chamada *"Dashboard Automatico"*.
+Feche essa janela para encerrar.
+
+---
+
+## ✨ O que o painel faz
+
+| Recurso | Descrição |
+|---|---|
+| **Detecção automática** | Identifica sozinho as colunas de números, categorias e datas. Colunas de código ou ID (como matrícula e RA) são ignoradas nos gráficos. |
+| **Indicadores** | Total de registros, % de dados preenchidos, média da coluna numérica principal e o valor mais frequente. |
+| **Distribuição (pico)** | Histograma que destaca a faixa mais comum e mostra a média. Valores muito extremos ficam fora do gráfico, mas continuam nos cálculos. |
+| **Proporção** | Gráfico de rosca com as principais categorias. |
+| **Ranking e comparativo** | Top 10 grupos e a média numérica de cada um. |
+| **Composição** | Barras 100% empilhadas cruzando duas categorias. |
+| **Linha do tempo** | Aparece automaticamente quando a planilha tem colunas de data. |
+| **Filtros** | Na barra lateral, por categoria e por faixa de valores. Tudo atualiza na hora. |
+| **Exportar** | Baixa os dados filtrados em CSV pronto para abrir no Excel. |
+| **Várias abas** | Em arquivos Excel com mais de uma aba, dá para escolher qual analisar. |
+| **Modo noturno** | Botão ☀️/🌙 no canto superior direito. Alterna entre o tema claro e o azul petróleo, e a planilha continua carregada. |
+| **Animações** | Cartões que reagem ao mouse (luz, borda brilhante e inclinação 3D), números que contam até o valor e gráficos que crescem ao aparecer. |
+
+Arquivos CSV podem usar `,` ou `;` como separador, e vírgula como casa decimal. Acentos funcionam em qualquer codificação.
+
+---
+
+## 🔒 Privacidade
+
+- A planilha é lida **apenas no seu computador**, pelo servidor local do Streamlit (`localhost`).
+- Nenhum dado é enviado para a internet. A única coisa baixada da internet é a fonte das letras (Google Fonts); sem conexão, o painel usa a fonte do sistema.
+- O `.gitignore` do projeto impede que planilhas (`.xlsx`, `.xls`, `.csv`) sejam enviadas ao GitHub por engano.
+
+---
+
+## 🗂️ Estrutura do projeto
+
+```
+Dashboard Automático/
+├── app.py                   # O painel (leitura da planilha, gráficos, filtros)
+├── Iniciar_Dashboard.bat    # Iniciador de dois cliques para Windows
+├── requirements.txt         # Bibliotecas Python necessárias
+├── assets/
+│   ├── style.css            # Todo o visual (cores, cartões, animações em CSS)
+│   ├── fx.js                # Animações que seguem o mouse + botão de tema
+│   └── icone.png            # (opcional) ícone da aba e do logo
+├── .streamlit/
+│   └── config.toml          # Temas claro e noturno do Streamlit
+└── docs/                    # Imagens deste README
+```
+
+---
+
+## 🛠️ Para quem vai mexer no código
+
+### Rodar em modo de desenvolvimento
+
+```bash
+pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Também dá para usar o botão ▶ do VS Code (`python app.py`): o app percebe isso e se reinicia com o `streamlit run`.
+
+### Onde mudar as cores
+
+As cores estão em três lugares, um para cada parte do painel:
+
+| Arquivo | O que controla |
+|---|---|
+| `assets/style.css` → blocos `:root` (claro) e `body:has(#tema-escuro)` (noturno) | Cartões, textos, bordas, fundo, botões |
+| `.streamlit/config.toml` → `[theme.light]` e `[theme.dark]` | Componentes nativos: caixas de seleção, tabela, controle deslizante |
+| `app.py` → seção *1. Configuração geral* | Cores dos gráficos (Plotly) |
+
+Paleta principal: **Azul** `#1E88E5` · **Azul escuro** `#0D47A1` · **Verde** `#43A047` · **Amarelo** `#FDD835`.
+No modo noturno, o fundo usa azul petróleo `#081A29` e os cartões `#0E2638`.
+
+### Ícone personalizado
+
+Coloque uma imagem em `assets/icone.png` (quadrada, 256×256 px ou mais). Também são aceitos `.ico`, `.jpg` e `.svg`.
+Ela aparece na aba do navegador e no logo da barra lateral.
+
+### Animações
+
+- **`assets/fx.js`**: o spotlight e a borda que seguem o mouse, a inclinação 3D, a contagem dos números, a aurora da tela inicial e o botão de tema. É carregado com `st.html(..., unsafe_allow_javascript=True)` e usa um único ouvinte de eventos no documento, então continua funcionando quando o Streamlit redesenha a página.
+- **`assets/style.css`**, seção *Animações interativas*: as animações de entrada, as barras crescendo e a rosca girando.
+- Quem ativa "reduzir animações" no Windows vê o painel sem movimento.
+
+> ⚠️ O Streamlit descarta scripts que tenham marcação HTML dentro de textos JS (ex.: `'<svg>'`).
+> Em `fx.js`, escreva `\x3c` no lugar de `<` dentro de strings.
+
+### Como funciona o botão de tema
+
+O Streamlit guarda o tema escolhido no navegador (`localStorage`, chave `stActiveTheme-/-v2`).
+O botão troca esse valor e recarrega a página. Para a planilha não se perder na recarga, o `app.py` a mantém na memória do servidor local e a identifica por um código na barra de endereço (`?arquivo=...`). Ficam guardadas as 3 últimas planilhas, só enquanto o painel estiver aberto.
+
+### Empacotar para enviar a alguém
+
+Compacte em um ZIP: `app.py`, `Iniciar_Dashboard.bat`, `requirements.txt` e as pastas `assets/` e `.streamlit/`.
+
+> A pasta `.streamlit` começa com ponto e pode ficar oculta no Windows Explorer.
+> Ative *Exibir → Itens ocultos* para conferir se ela entrou no ZIP.
+
+---
+
+## ❓ Problemas comuns
+
+| Problema | Solução |
+|---|---|
+| "O Python não foi encontrado" | Reinstale o Python **marcando "Add python.exe to PATH"**. |
+| "Não foi possível instalar as bibliotecas" | Verifique a internet. O registro do erro fica em `%TEMP%\dashboard_instalacao.log`. |
+| "Não encontrei o app.py…" | Extraia o ZIP inteiro antes de abrir o `.bat`. |
+| O navegador não abriu | Acesse <http://localhost:8501> manualmente. |
+| "Não consegui ler este arquivo" | Feche a planilha no Excel e tente de novo, ou salve uma cópia como `.xlsx`. |
+| Tudo aparece com cores diferentes | Abra pelo `.bat` ou pela pasta do projeto, para que o `.streamlit/config.toml` seja usado. |
+
+---
+
+Feito com [Streamlit](https://streamlit.io), [pandas](https://pandas.pydata.org) e [Plotly](https://plotly.com/python/).
