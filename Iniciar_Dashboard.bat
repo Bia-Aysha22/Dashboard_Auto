@@ -24,6 +24,7 @@ for /f "tokens=2" %%v in ('%PY% --version 2^>^&1') do echo         Python %%v en
 
 if not exist "app.py" goto :sem_arquivos
 if not exist "requirements.txt" goto :sem_arquivos
+if not exist "assets\style.css" goto :sem_arquivos
 
 rem -----------------------------------------------------------
 rem  2) Instala as dependencias em silencio
@@ -53,18 +54,11 @@ if not exist "%USERPROFILE%\.streamlit\credentials.toml" (
 
 rem -----------------------------------------------------------
 rem  3) Abre o dashboard (servidor fica numa janela minimizada)
+rem     Cores, temas e opcoes ficam em .streamlit\config.toml
 rem -----------------------------------------------------------
 echo.
 echo   [3/3] Abrindo o dashboard no seu navegador...
-start "Dashboard Automatico - NAO FECHE (feche para encerrar o painel)" /min %PY% -m streamlit run app.py ^
-    --server.headless false ^
-    --browser.gatherUsageStats false ^
-    --client.toolbarMode minimal ^
-    --theme.base light ^
-    --theme.primaryColor "#1E88E5" ^
-    --theme.backgroundColor "#F5F7FB" ^
-    --theme.secondaryBackgroundColor "#FFFFFF" ^
-    --theme.textColor "#0F172A"
+start "Dashboard Automatico - NAO FECHE (feche para encerrar o painel)" /min %PY% -m streamlit run app.py --server.headless false
 
 echo.
 echo         O navegador vai abrir em instantes.
@@ -88,7 +82,7 @@ exit /b 1
 
 :sem_arquivos
 echo.
-echo   [X] Nao encontrei o app.py e/ou o requirements.txt.
+echo   [X] Nao encontrei o app.py, o requirements.txt ou a pasta assets.
 echo       Extraia TODO o conteudo do ZIP para uma pasta antes de
 echo       abrir este arquivo (nao rode de dentro do ZIP).
 echo.

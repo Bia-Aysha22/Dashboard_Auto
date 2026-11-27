@@ -1,0 +1,49 @@
+# Configuração do Streamlit para o Dashboard Automático.
+# Os dois temas abaixo podem ser alternados pelo botão ☀️/🌙 no canto da tela.
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+maxUploadSize = 300   # MB
+
+[theme]
+baseRadius = "12px"
+buttonRadius = "12px"
+showWidgetBorder = true
+showSidebarBorder = true
+
+# ---------- Modo claro ----------
+[theme.light]
+primaryColor = "#1E88E5"
+backgroundColor = "#F5F7FB"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+borderColor = "#E2E8F0"
+linkColor = "#0D47A1"
+dataframeBorderColor = "#E8EDF4"
+dataframeHeaderBackgroundColor = "#F1F5F9"
+chartCategoricalColors = ["#1E88E5", "#43A047", "#FDD835", "#0D47A1", "#90CAF9", "#A5D6A7", "#F9A825", "#64B5F6"]
+
+[theme.light.sidebar]
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+
+# ---------- Modo noturno (azul petróleo) ----------
+[theme.dark]
+primaryColor = "#2E95EE"
+backgroundColor = "#081A29"
+secondaryBackgroundColor = "#11314A"
+textColor = "#E6F0F8"
+borderColor = "#1E3E5A"
+linkColor = "#64B5F6"
+dataframeBorderColor = "#1E3E5A"
+dataframeHeaderBackgroundColor = "#11314A"
+chartCategoricalColors = ["#2E95EE", "#4CAF50", "#FDD835", "#1565C0", "#64B5F6", "#81C784", "#F9A825", "#90CAF9"]
+
+[theme.dark.sidebar]
+backgroundColor = "#0B2133"
+secondaryBackgroundColor = "#11314A"

@@ -6,6 +6,3 @@
 # Python
 __pycache__/
 *.pyc
-
-# Arquivo antigo, nao usado mais (CSS agora fica dentro do app.py)
-style.css

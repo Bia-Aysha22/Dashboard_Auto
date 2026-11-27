@@ -5,11 +5,14 @@ Arraste uma planilha (.csv, .xls ou .xlsx) e o painel é montado sozinho:
 indicadores, gráficos, filtros e tabela — tudo rodando no seu computador.
 """
 
+import base64
 import csv
+import hashlib
 import html
 import io
 import warnings
 from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -17,411 +20,84 @@ import plotly.graph_objects as go
 import streamlit as st
 from streamlit import runtime
 
+PASTA = Path(__file__).resolve().parent
+ASSETS = PASTA / "assets"
+
 # Se o arquivo foi aberto com "python app.py" (ex.: botão ▶ do VS Code),
 # reinicia automaticamente com "streamlit run", que é o jeito certo de abrir o painel.
+# As cores e opções ficam em .streamlit/config.toml.
 if __name__ == "__main__" and not runtime.exists():
+    import os
     import sys
+
     from streamlit.web import cli as stcli
 
-    sys.argv = [
-        "streamlit", "run", __file__,
-        "--browser.gatherUsageStats", "false",
-        "--client.toolbarMode", "minimal",
-        "--theme.base", "light",
-        "--theme.primaryColor", "#1E88E5",
-        "--theme.backgroundColor", "#F5F7FB",
-        "--theme.secondaryBackgroundColor", "#FFFFFF",
-        "--theme.textColor", "#0F172A",
-    ]
+    os.chdir(PASTA)  # garante que o .streamlit/config.toml desta pasta seja usado
+    sys.argv = ["streamlit", "run", str(PASTA / "app.py")]
     sys.exit(stcli.main())
 
 # ==========================================================
 # 1. CONFIGURAÇÃO GERAL
 # ==========================================================
+# Coloque uma imagem em assets/icone.png para usá-la como ícone da aba e da marca.
+ICONE_ARQUIVO = next((ASSETS / n for n in ("icone.png", "icone.ico", "icone.jpg", "icone.svg")
+                      if (ASSETS / n).exists()), None)
+
 st.set_page_config(
     page_title="Dashboard Automático",
-    page_icon="📊",
+    page_icon=str(ICONE_ARQUIVO) if ICONE_ARQUIVO else "📊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-AZUL, VERDE, AMARELO = "#1E88E5", "#43A047", "#FDD835"
-AZUL_CLARO, VERDE_CLARO = "#BBDEFB", "#C8E6C9"
-CINZA_OUTROS = "#CBD5E1"
-PALETA = [AZUL, VERDE, AMARELO, "#90CAF9", "#A5D6A7", "#FFF59D",
-          "#1565C0", "#2E7D32", "#F9A825", "#64B5F6"]
-TINTA, TINTA_SUAVE, GRADE = "#0F172A", "#64748B", "#EEF2F7"
+# Tema ativo (claro ou noturno), escolhido pelo botão ☀️/🌙 no canto da tela
+ESCURO = st.context.theme.type == "dark"
+
+# ---- Cores da marca ----
+AZUL, VERDE, AMARELO = ("#2E95EE", "#4CAF50", "#FDD835") if ESCURO else ("#1E88E5", "#43A047", "#FDD835")
+AZUL_ESCURO = "#1565C0" if ESCURO else "#0D47A1"
+
+# ---- Cores que mudam com o tema ----
+if ESCURO:  # azul petróleo / marinho
+    TINTA, TINTA_SUAVE, GRADE = "#E6F0F8", "#8FA9BF", "#1B3A55"
+    FUNDO_CARD = "#0E2638"
+    AZUL_CLARO, VERDE_CLARO, CINZA_OUTROS = "#1F4B73", "#25503A", "#3A5670"
+    PALETA = [AZUL, VERDE, AMARELO, AZUL_ESCURO, "#64B5F6", "#81C784", "#FFF176",
+              "#90CAF9", "#2E7D32", "#F9A825"]
+else:
+    TINTA, TINTA_SUAVE, GRADE = "#0F172A", "#64748B", "#EEF2F7"
+    FUNDO_CARD = "#FFFFFF"
+    AZUL_CLARO, VERDE_CLARO, CINZA_OUTROS = "#BBDEFB", "#C8E6C9", "#CBD5E1"
+    PALETA = [AZUL, VERDE, AMARELO, AZUL_ESCURO, "#90CAF9", "#A5D6A7", "#FFF59D",
+              "#64B5F6", "#2E7D32", "#F9A825"]
+
 FONTE = '"Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif'
 CONFIG_GRAFICO = {"displayModeBar": False, "displaylogo": False}
 
 
 # ==========================================================
-# 2. ESTILO (CSS INJETADO)
+# 2. ESTILO E ANIMAÇÕES (arquivos da pasta assets/)
 # ==========================================================
-CSS = """
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@st.cache_data(show_spinner=False)
+def ler_asset(nome: str, versao: float) -> str:
+    """Lê um arquivo de assets/. A versao (data de modificação) faz recarregar se o arquivo mudar."""
+    return (ASSETS / nome).read_text(encoding="utf-8")
 
-:root{
-  --azul:#1E88E5; --verde:#43A047; --amarelo:#FDD835;
-  --tinta:#0F172A; --suave:#64748B; --borda:#E8EDF4;
-  --fundo:#F5F7FB; --card:#FFFFFF; --raio:20px;
-  --sombra:0 1px 2px rgba(16,24,40,.04), 0 8px 24px -6px rgba(16,24,40,.08);
-  --sombra-hover:0 2px 4px rgba(16,24,40,.05), 0 18px 36px -10px rgba(30,136,229,.22);
-}
 
-/* ---------- Base ---------- */
-html, body, .stApp, .stMarkdown, p, h1, h2, h3, h4, h5, h6, label, li,
-input, textarea, button, td, th {
-  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, sans-serif !important;
-}
-.stApp{
-  background:
-    radial-gradient(900px 420px at 0% -10%, rgba(30,136,229,.08), transparent 60%),
-    radial-gradient(700px 380px at 100% 0%, rgba(67,160,71,.07), transparent 60%),
-    radial-gradient(600px 300px at 60% -20%, rgba(253,216,53,.10), transparent 60%),
-    var(--fundo);
-  color: var(--tinta);
-}
-.block-container{ padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1400px; }
-header[data-testid="stHeader"]{ background: transparent; }
-#MainMenu, footer, .stDeployButton, [data-testid="stAppDeployButton"]{ display:none !important; }
+def asset(nome: str) -> str:
+    return ler_asset(nome, (ASSETS / nome).stat().st_mtime)
 
-@keyframes sobe { from{opacity:0; transform:translateY(14px);} to{opacity:1; transform:none;} }
-@keyframes pulsa { 0%{box-shadow:0 0 0 0 rgba(67,160,71,.55);} 70%{box-shadow:0 0 0 8px rgba(67,160,71,0);} 100%{box-shadow:0 0 0 0 rgba(67,160,71,0);} }
-@keyframes flutua { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-6px);} }
 
-/* ---------- Barra lateral ---------- */
-section[data-testid="stSidebar"]{ background:#FFFFFF; border-right:1px solid var(--borda); }
-section[data-testid="stSidebar"] .block-container{ padding-top:1.5rem; }
-.marca{ display:flex; align-items:center; gap:10px; margin-bottom:18px; }
-.marca-logo{ width:36px; height:36px; border-radius:11px; display:grid; place-items:center;
-  background:linear-gradient(135deg, var(--azul), var(--verde)); color:#fff; box-shadow:0 6px 16px -6px rgba(30,136,229,.6); }
-.marca-logo svg{ width:18px; height:18px; }
-.marca-nome{ font-weight:800; font-size:15px; letter-spacing:-.01em; color:var(--tinta); line-height:1.1; }
-.marca-sub{ font-size:12px; color:var(--suave); }
-.arquivo-chip{ display:flex; gap:10px; align-items:center; padding:12px; border-radius:14px;
-  background:#F8FAFC; border:1px solid var(--borda); margin-bottom:10px; }
-.arquivo-chip .ico{ width:32px; height:32px; border-radius:9px; background:#E8F5E9; color:var(--verde);
-  display:grid; place-items:center; flex-shrink:0; }
-.arquivo-chip .ico svg{ width:16px; height:16px; }
-.arquivo-chip .nome{ font-weight:700; font-size:13px; color:var(--tinta); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.arquivo-chip .meta{ font-size:11.5px; color:var(--suave); }
-.lateral-titulo{ font-size:11.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
-  color:var(--suave); margin:22px 0 6px; }
+def injetar_estilo() -> None:
+    css = asset("style.css")
+    # Atraso em cascata para as barras dos gráficos (uma barra depois da outra)
+    css += "\n".join(f".bars .point:nth-child({i}) path{{animation-delay:{(i - 1) * 0.035:.3f}s;}}"
+                     for i in range(2, 41))
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    # Marcador lido pelo CSS e pelo JS para saber qual tema está ativo
+    st.markdown(f'<div id="{"tema-escuro" if ESCURO else "tema-claro"}"></div>', unsafe_allow_html=True)
+    st.html(f'<div id="fx-motor"></div><script>{asset("fx.js")}</script>', unsafe_allow_javascript=True)
 
-/* ---------- Widgets ---------- */
-.stButton > button, .stDownloadButton > button{
-  border-radius:12px; border:1px solid var(--borda); background:#fff; color:var(--tinta);
-  font-weight:600; transition:all .2s ease; box-shadow:0 1px 2px rgba(16,24,40,.04);
-}
-.stButton > button:hover, .stDownloadButton > button:hover{
-  border-color:var(--azul); color:var(--azul); transform:translateY(-1px); box-shadow:0 6px 16px -8px rgba(30,136,229,.5);
-}
-span[data-baseweb="tag"]{ background:#E3F2FD !important; color:#1565C0 !important; border-radius:8px !important; }
-div[data-baseweb="select"] > div, div[data-baseweb="input"] > div{ border-radius:12px !important; }
-[data-testid="stExpander"] details{ border-radius:14px; border-color:var(--borda); background:#fff; }
-
-.stTabs [data-baseweb="tab-list"]{ gap:4px; background:#EAEFF5; padding:4px; border-radius:14px; width:fit-content; }
-.stTabs [data-baseweb="tab"]{ border-radius:10px; padding:8px 18px; height:auto; background:transparent; }
-.stTabs [aria-selected="true"]{ background:#fff; box-shadow:0 1px 3px rgba(16,24,40,.08); }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"]{ display:none; }
-[data-testid="stDataFrame"]{ border-radius:14px; overflow:hidden; border:1px solid var(--borda); }
-
-/* ---------- Upload (área de arrastar) ---------- */
-[data-testid="stFileUploaderDropzone"]{
-  background:linear-gradient(180deg,#FFFFFF 0%,#F7FBFF 100%);
-  border:2px dashed #90CAF9; border-radius:24px; padding:44px 24px;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center;
-  transition:all .25s ease; box-shadow:var(--sombra);
-}
-[data-testid="stFileUploaderDropzone"]:hover{ border-color:var(--azul); background:#F0F7FF; transform:translateY(-2px); box-shadow:var(--sombra-hover); }
-[data-testid="stFileUploaderDropzoneInstructions"]{ display:flex; flex-direction:column; align-items:center; gap:6px; margin:0 !important; }
-[data-testid="stFileUploaderDropzoneInstructions"] svg{ color:var(--azul); width:42px; height:42px; }
-[data-testid="stFileUploaderDropzoneInstructions"] > div > span{ display:none; }
-[data-testid="stFileUploaderDropzoneInstructions"] > div::before{
-  content:"Arraste e solte sua planilha aqui"; display:block; font-weight:700; font-size:17px; color:var(--tinta); margin-bottom:4px;
-}
-[data-testid="stFileUploaderDropzone"] button{ border-radius:12px; background:var(--azul); color:#fff; border:none; padding:8px 20px; font-weight:600; }
-[data-testid="stFileUploaderDropzone"] button:hover{ background:#1565C0; color:#fff; }
-
-/* ---------- Boas-vindas ---------- */
-.hero{ text-align:center; padding:56px 16px 28px; animation:sobe .7s ease both; }
-.hero-badge{ display:inline-flex; align-items:center; gap:8px; padding:6px 14px 6px 10px; border-radius:999px;
-  background:#fff; border:1px solid var(--borda); font-size:13px; font-weight:600; color:var(--suave); box-shadow:var(--sombra); }
-.hero-badge i{ width:8px; height:8px; border-radius:50%; background:var(--verde); animation:pulsa 2s infinite; }
-.hero h1{ font-size:clamp(2.2rem, 4.6vw, 3.7rem); font-weight:800; letter-spacing:-.035em; line-height:1.05;
-  color:var(--tinta); margin:22px auto 14px; max-width:860px; padding:0; }
-.hero h1 .grad{ background:linear-gradient(90deg, var(--azul) 0%, var(--verde) 55%, #F9A825 100%);
-  -webkit-background-clip:text; background-clip:text; color:transparent; }
-.hero p{ font-size:1.12rem; color:var(--suave); max-width:620px; margin:0 auto; line-height:1.6; }
-
-.passos{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin:34px 0 10px; animation:sobe .9s ease both; }
-.passo{ background:#fff; border:1px solid var(--borda); border-radius:var(--raio); padding:22px; box-shadow:var(--sombra);
-  position:relative; }
-.passo:hover{ box-shadow:var(--sombra-hover); }
-.passo .num{ width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-weight:800; font-size:13px;
-  background:var(--tint); color:var(--c-forte); }
-.passo h4{ margin:14px 0 4px; font-size:16px; font-weight:700; color:var(--tinta); padding:0; }
-.passo p{ margin:0; font-size:13.5px; color:var(--suave); line-height:1.5; }
-.passo .mini{ height:58px; margin-top:18px; display:flex; align-items:flex-end; gap:6px; }
-.mini-barra{ flex:1; border-radius:6px 6px 3px 3px; background:var(--c); opacity:.9; animation:flutua 4s ease-in-out infinite; }
-.mini-chip{ padding:5px 10px; border-radius:999px; font-size:11.5px; font-weight:600; background:var(--tint); color:var(--c-forte); align-self:center; }
-.mini-arquivo{ flex:1; height:100%; border:2px dashed var(--c); border-radius:12px; display:grid; place-items:center; color:var(--c-forte); font-size:12px; font-weight:600; }
-.privacidade{ display:flex; align-items:center; justify-content:center; gap:8px; color:var(--suave); font-size:13px; margin-top:22px; }
-.privacidade svg{ width:15px; height:15px; color:var(--verde); }
-
-/* ---------- Cabeçalho do painel ---------- */
-.topo{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:22px; animation:sobe .5s ease both; }
-.eyebrow{ display:inline-flex; align-items:center; gap:8px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--suave); }
-.eyebrow i{ width:8px; height:8px; border-radius:50%; background:var(--verde); animation:pulsa 2s infinite; }
-.titulo{ font-size:clamp(1.7rem, 3vw, 2.4rem) !important; font-weight:800 !important; letter-spacing:-.03em; color:var(--tinta); margin:6px 0 4px !important; padding:0 !important; line-height:1.1 !important; }
-.subtitulo{ color:var(--suave); font-size:14px; margin:0; }
-.chips{ display:flex; gap:8px; flex-wrap:wrap; }
-.chip{ display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border-radius:999px; background:#fff;
-  border:1px solid var(--borda); font-size:12.5px; font-weight:600; color:var(--tinta); box-shadow:0 1px 2px rgba(16,24,40,.04); }
-.chip i{ width:7px; height:7px; border-radius:50%; }
-
-/* ---------- Cartões de métricas (bento) ---------- */
-.bento{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; margin-bottom:18px; animation:sobe .6s ease both; }
-.kpi{ border:1px solid var(--borda); border-radius:var(--raio); padding:20px 22px;
-  background:radial-gradient(170px circle at calc(100% + 20px) -40px, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%), var(--card);
-  box-shadow:var(--sombra); position:relative; }
-.kpi:hover{ box-shadow:var(--sombra-hover); }
-.kpi-topo{ display:flex; align-items:center; gap:10px; }
-.kpi-icone{ width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--tint); color:var(--c-forte); flex-shrink:0; }
-.kpi-icone svg{ width:17px; height:17px; }
-.kpi-rotulo{ font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--suave);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.kpi-valor{ font-size:34px; font-weight:800; letter-spacing:-.03em; color:var(--tinta); margin:14px 0 6px;
-  font-variant-numeric:tabular-nums; line-height:1.05; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.kpi-valor.texto{ font-size:22px; margin:18px 0 10px; }
-.kpi-rodape{ font-size:12.5px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.kpi-rodape b{ color:var(--tinta); }
-.kpi-trilho{ height:6px; background:#EEF2F7; border-radius:99px; margin-top:14px; overflow:hidden; }
-.kpi-trilho span{ display:block; height:100%; border-radius:99px; background:var(--c); }
-
-.cor-azul{ --c:#1E88E5; --c-forte:#1565C0; --tint:#E3F2FD; }
-.cor-verde{ --c:#43A047; --c-forte:#2E7D32; --tint:#E8F5E9; }
-.cor-amarelo{ --c:#FDD835; --c-forte:#B88A00; --tint:#FFF8D6; }
-
-/* ---------- Cartões de gráficos ---------- */
-[class*="st-key-card"]{ background:var(--card); border:1px solid var(--borda); border-radius:var(--raio);
-  padding:20px 22px 10px; box-shadow:var(--sombra); transition:box-shadow .25s ease; animation:sobe .7s ease both; }
-[class*="st-key-card"]:hover{ box-shadow:var(--sombra-hover); }
-.card-cab{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-.card-titulo{ font-size:16px; font-weight:700; color:var(--tinta); letter-spacing:-.01em; }
-.card-sub{ font-size:13px; color:var(--suave); margin-top:2px; line-height:1.45; }
-.card-sub b{ color:var(--tinta); }
-.tag{ display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; background:#F1F5F9;
-  font-size:11.5px; font-weight:600; color:var(--suave); white-space:nowrap; }
-.tag i{ width:7px; height:7px; border-radius:50%; }
-.estatisticas{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:2px 0 10px; }
-.estatistica{ background:#F8FAFC; border:1px solid var(--borda); border-radius:12px; padding:10px 12px; }
-.estatistica span{ display:block; font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--suave); }
-.estatistica b{ font-size:16px; font-weight:800; color:var(--tinta); font-variant-numeric:tabular-nums; }
-.vazio{ padding:48px 12px; text-align:center; color:var(--suave); font-size:14px; }
-
-@media (max-width: 1100px){ .bento{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
-@media (max-width: 720px){ .bento, .passos{ grid-template-columns:1fr; } .estatisticas{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
-
-/* =========================================================
-   ANIMAÇÕES INTERATIVAS (controladas pelo JS do FX_JS)
-   ========================================================= */
-
-/* Spotlight que segue o mouse + borda luminosa (estilo 21st.dev) */
-.kpi, .passo, .estatistica, [class*="st-key-card"], [data-testid="stFileUploaderDropzone"]{ position:relative; isolation:isolate; }
-.kpi::before, .passo::before, .estatistica::before, [class*="st-key-card"]::before, [data-testid="stFileUploaderDropzone"]::before{
-  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
-  background:radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(30,136,229,.09), transparent 45%);
-  opacity:0; transition:opacity .35s ease;
-}
-.kpi::after, .passo::after, [class*="st-key-card"]::after, [data-testid="stFileUploaderDropzone"]::after{
-  content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1.5px; pointer-events:none; z-index:2;
-  background:radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(30,136,229,.95), rgba(67,160,71,.65) 35%, rgba(253,216,53,.4) 55%, transparent 72%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity:0; transition:opacity .35s ease;
-}
-.fx-ativo::before, .fx-ativo::after{ opacity:1 !important; }
-.kpi > *, .passo > *, .estatistica > *, [class*="st-key-card"] > *{ position:relative; z-index:1; }
-
-/* Inclinação 3D */
-.kpi, .passo{ transform-style:preserve-3d; will-change:transform;
-  transition:transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
-.fx-tilt{ transition:transform .12s ease-out, box-shadow .3s ease; }
-.kpi .kpi-valor, .passo h4{ transform:translateZ(18px); }
-.kpi .kpi-icone, .passo .num{ transform:translateZ(28px); transition:transform .3s ease; }
-.fx-ativo .kpi-icone, .fx-ativo .num{ transform:translateZ(28px) scale(1.12) rotate(-6deg); }
-
-/* Barra de progresso dos KPIs enchendo */
-@keyframes enche{ from{ transform:scaleX(0); } }
-.kpi-trilho span{ transform-origin:left; animation:enche 1.3s cubic-bezier(.2,.8,.2,1) .25s both; }
-
-/* Entrada em cascata dos cartões */
-.bento .kpi{ animation:sobe .7s cubic-bezier(.2,.8,.2,1) both; }
-.bento .kpi:nth-child(2){ animation-delay:.08s; } .bento .kpi:nth-child(3){ animation-delay:.16s; } .bento .kpi:nth-child(4){ animation-delay:.24s; }
-
-/* Título da tela inicial: palavras surgindo + brilho no degradê */
-@keyframes revela{ from{ opacity:0; transform:translateY(28px) rotate(3deg); filter:blur(8px); } }
-@keyframes brilho{ to{ background-position:200% center; } }
-.hero h1 .palavra{ display:inline-block; animation:revela .9s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * 75ms); }
-.hero h1 .grad{ background:linear-gradient(90deg, #1E88E5, #43A047, #F9A825, #43A047, #1E88E5); background-size:200% auto;
-  -webkit-background-clip:text; background-clip:text; color:transparent;
-  animation:revela .9s cubic-bezier(.2,.8,.2,1) both, brilho 6s linear infinite; animation-delay:calc(var(--i) * 75ms), 0s; }
-.hero p{ animation:sobe .9s ease .55s both; }
-
-/* Aurora que segue o mouse (tela inicial) */
-#fx-aurora{ position:fixed; left:0; top:0; width:620px; height:620px; margin:-310px 0 0 -310px; border-radius:50%;
-  pointer-events:none; z-index:0; opacity:0; transition:opacity .6s ease; filter:blur(40px);
-  background:radial-gradient(circle at 35% 35%, rgba(30,136,229,.22), transparent 55%),
-             radial-gradient(circle at 70% 60%, rgba(67,160,71,.18), transparent 55%),
-             radial-gradient(circle at 45% 80%, rgba(253,216,53,.20), transparent 55%); }
-.stApp .block-container{ position:relative; z-index:1; }
-
-/* Botão de upload "magnético" */
-[data-testid="stFileUploaderDropzone"] button{ transition:transform .25s cubic-bezier(.2,.8,.2,1), background .2s ease; position:relative; z-index:3; }
-
-/* Mini-gráficos da tela inicial dançam no hover */
-@keyframes equaliza{ 0%{ transform:scaleY(.45); } 100%{ transform:scaleY(1.08); } }
-.mini-barra{ transform-origin:bottom; }
-.passo.fx-ativo .mini-barra{ animation:equaliza .55s ease-in-out infinite alternate; }
-.passo.fx-ativo .mini-barra:nth-child(2){ animation-delay:.12s; } .passo.fx-ativo .mini-barra:nth-child(3){ animation-delay:.24s; }
-.passo.fx-ativo .mini-barra:nth-child(4){ animation-delay:.36s; } .passo.fx-ativo .mini-barra:nth-child(5){ animation-delay:.48s; }
-.mini-chip{ transition:transform .3s cubic-bezier(.2,.8,.2,1); }
-.passo.fx-ativo .mini-chip:nth-child(1){ transform:translateY(-6px) rotate(-4deg); }
-.passo.fx-ativo .mini-chip:nth-child(3){ transform:translateY(-4px) rotate(4deg); }
-.mini-arquivo{ transition:all .3s ease; }
-.passo.fx-ativo .mini-arquivo{ background:#E3F2FD; transform:scale(1.03); }
-
-/* Gráficos: barras crescendo e rosca girando ao aparecer */
-@keyframes cresceY{ from{ transform:scaleY(0); } }
-@keyframes cresceX{ from{ transform:scaleX(0); } }
-@keyframes gira{ from{ transform:rotate(-90deg) scale(.6); opacity:0; } }
-@keyframes desenha{ from{ clip-path:inset(0 100% 0 0); } to{ clip-path:inset(0 0 0 0); } }
-.st-key-g_pico .bars path{ transform-box:fill-box; transform-origin:50% 100%; animation:cresceY .9s cubic-bezier(.2,.8,.2,1) both; }
-.st-key-g_ranking .bars path, .st-key-g_media .bars path, .st-key-g_composicao .bars path{
-  transform-box:fill-box; transform-origin:0 50%; animation:cresceX .9s cubic-bezier(.2,.8,.2,1) both; }
-.st-key-g_rosca .pielayer{ transform-box:fill-box; transform-origin:center; animation:gira 1.1s cubic-bezier(.2,.8,.2,1) both; }
-.st-key-g_tempo .scatterlayer{ animation:desenha 1.4s cubic-bezier(.4,0,.2,1) both; }
-/*ATRASOS_BARRAS*/
-
-/* Fade nos demais gráficos ao passar o mouse sobre um ponto (foco) */
-.js-plotly-plot .bars .point path{ transition:opacity .2s ease, filter .2s ease; }
-.js-plotly-plot .bars .point:hover path{ filter:brightness(1.08) saturate(1.15); }
-
-/* Esconde o bloco técnico que carrega o JS */
-[data-testid="stElementContainer"]:has(#fx-motor){ display:none; }
-
-@media (prefers-reduced-motion: reduce){
-  *, *::before, *::after{ animation:none !important; transition:none !important; }
-}
-</style>
-"""
-
-# Atraso em cascata para as barras dos gráficos (uma barra depois da outra)
-CSS = CSS.replace("/*ATRASOS_BARRAS*/", "\n".join(
-    f".bars .point:nth-child({i}) path{{ animation-delay:{(i - 1) * 0.035:.3f}s; }}" for i in range(2, 41)
-))
-
-# ==========================================================
-# 2b. MOTOR DE ANIMAÇÕES (JavaScript)
-# ==========================================================
-FX_JS = """
-<div id="fx-motor"></div>
-<script>
-(() => {
-  const w = window;
-  if (w.__dashFx) return;           // instala só uma vez, mesmo com os reruns do Streamlit
-  w.__dashFx = true;
-  const doc = document;
-  const calmo = w.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  const SPOT = '.kpi, .passo, .estatistica, [class*="st-key-card"], [data-testid="stFileUploaderDropzone"]';
-  const TILT = '.kpi, .passo';
-  const MAX_GRAUS = 7;
-  let atual = null;
-
-  function solta(el) {
-    el.classList.remove('fx-ativo', 'fx-tilt');
-    if (el.matches(TILT)) el.style.transform = '';
-    const botao = el.matches('[data-testid="stFileUploaderDropzone"]') && el.querySelector('button');
-    if (botao) botao.style.transform = '';
-  }
-
-  // ---- Spotlight, borda luminosa, inclinação 3D e botão magnético ----
-  doc.addEventListener('pointermove', (e) => {
-    const el = e.target.closest && e.target.closest(SPOT);
-    if (atual && atual !== el) solta(atual);
-    atual = el;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    el.style.setProperty('--mx', x + 'px');
-    el.style.setProperty('--my', y + 'px');
-    el.classList.add('fx-ativo');
-    if (calmo) return;
-
-    if (el.matches(TILT)) {
-      const rx = ((y / r.height) - 0.5) * -2 * MAX_GRAUS;
-      const ry = ((x / r.width) - 0.5) * 2 * MAX_GRAUS;
-      el.classList.add('fx-tilt');
-      el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px)`;
-    }
-    if (el.matches('[data-testid="stFileUploaderDropzone"]')) {
-      const botao = el.querySelector('button');
-      if (botao) {
-        const b = botao.getBoundingClientRect();
-        const dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2);
-        botao.style.transform = `translate(${(dx * 0.12).toFixed(1)}px, ${(dy * 0.18).toFixed(1)}px)`;
-      }
-    }
-  }, { passive: true });
-  doc.documentElement.addEventListener('pointerleave', () => { if (atual) solta(atual); atual = null; });
-
-  // ---- Aurora que segue o mouse (somente na tela inicial) ----
-  const aurora = doc.createElement('div');
-  aurora.id = 'fx-aurora';
-  doc.body.appendChild(aurora);
-  let ax = w.innerWidth / 2, ay = w.innerHeight / 3, mx = ax, my = ay;
-  doc.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; }, { passive: true });
-  (function anima() {
-    const naInicial = !!doc.querySelector('.hero');
-    aurora.style.opacity = naInicial && !calmo ? '1' : '0';
-    if (naInicial) {
-      ax += (mx - ax) * 0.06; ay += (my - ay) * 0.06;   // segue com suavidade (lerp)
-      aurora.style.transform = `translate(${ax}px, ${ay}px)`;
-    }
-    requestAnimationFrame(anima);
-  })();
-
-  // ---- Números que "contam" até o valor final ----
-  function formata(v, casas, sufixo) {
-    return v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + sufixo;
-  }
-  function conta(el) {
-    const alvo = parseFloat(el.dataset.alvo);
-    if (isNaN(alvo) || el.dataset.ok === el.dataset.alvo) return;
-    el.dataset.ok = el.dataset.alvo;
-    const casas = parseInt(el.dataset.casas || '0', 10), sufixo = el.dataset.sufixo || '';
-    if (calmo) { el.textContent = formata(alvo, casas, sufixo); return; }
-    const t0 = performance.now(), dur = 1200;
-    (function passo(t) {
-      const p = Math.min(1, (t - t0) / dur), suave = 1 - Math.pow(1 - p, 4);
-      el.textContent = formata(alvo * suave, casas, sufixo);
-      if (p < 1) requestAnimationFrame(passo);
-    })(t0);
-  }
-  let agendado = false;
-  new MutationObserver(() => {
-    if (agendado) return;
-    agendado = true;
-    requestAnimationFrame(() => { agendado = false; doc.querySelectorAll('[data-alvo]').forEach(conta); });
-  }).observe(doc.body, { childList: true, subtree: true });
-  doc.querySelectorAll('[data-alvo]').forEach(conta);
-})();
-</script>
-"""
 
 # Esconde a barra lateral apenas na tela de boas-vindas
 CSS_SEM_LATERAL = """
@@ -430,6 +106,7 @@ section[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"]{ display:none !important; }
 </style>
 """
+
 
 ICONES = {
     "linhas": '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>',
@@ -502,7 +179,7 @@ def estilizar(fig: go.Figure, altura: int = 340, legenda: bool = False) -> go.Fi
         separators=",.",
         showlegend=legenda,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, title_text="", font=dict(size=12)),
-        hoverlabel=dict(bgcolor="white", bordercolor="#E2E8F0", font=dict(family=FONTE, color=TINTA, size=12)),
+        hoverlabel=dict(bgcolor=FUNDO_CARD, bordercolor=GRADE, font=dict(family=FONTE, color=TINTA, size=12)),
         bargap=0.28,
         barcornerradius=6,
     )
@@ -680,7 +357,7 @@ def grafico_rosca(serie: pd.Series, total: int):
     cores = [CINZA_OUTROS if r == "Outros" else PALETA[i % len(PALETA)] for i, r in enumerate(contagem.index)]
     fig = go.Figure(go.Pie(
         labels=[curto(r, 24) for r in contagem.index], values=contagem.values, hole=0.68, sort=False,
-        marker=dict(colors=cores, line=dict(color="white", width=3)), textinfo="none",
+        marker=dict(colors=cores, line=dict(color=FUNDO_CARD, width=3)), textinfo="none",
         customdata=list(contagem.index),
         hovertemplate="<b>%{customdata}</b><br>%{value:,.0f} registros · %{percent}<extra></extra>",
     ))
@@ -744,13 +421,13 @@ def grafico_tempo(serie_datas: pd.Series):
     eixo_x = contagem.index.to_timestamp()
     fig = go.Figure(go.Scatter(
         x=eixo_x, y=contagem.values, mode="lines", line=dict(color=AZUL, width=3, shape="spline"),
-        fill="tozeroy", fillcolor="rgba(30,136,229,0.12)",
+        fill="tozeroy", fillcolor="rgba(46,149,238,0.18)" if ESCURO else "rgba(30,136,229,0.12)",
         hovertemplate="%{x|%d/%m/%Y}<br><b>%{y:,.0f}</b> registros<extra></extra>",
     ))
     if len(contagem):
         i = int(np.argmax(contagem.values))
         fig.add_trace(go.Scatter(x=[eixo_x[i]], y=[contagem.values[i]], mode="markers",
-                                 marker=dict(size=11, color=AMARELO, line=dict(color="white", width=3)),
+                                 marker=dict(size=11, color=AMARELO, line=dict(color=FUNDO_CARD, width=3)),
                                  hoverinfo="skip"))
     estilizar(fig, altura=300)
     return fig, ("dia" if diario else "mês")
@@ -831,20 +508,55 @@ def tela_boas_vindas() -> None:
 
     if arquivo is not None:
         st.session_state.clear()
-        st.session_state["arquivo"] = {"nome": arquivo.name, "conteudo": arquivo.getvalue()}
+        guardar_arquivo(arquivo.name, arquivo.getvalue())
         st.rerun()
+
+
+# ---- Memória da planilha carregada ----
+# Ao trocar de tema a página recarrega e a sessão recomeça. Para a planilha não
+# sumir, ela fica guardada na memória do servidor local e é identificada por um
+# código na barra de endereço (?arquivo=...). Nada sai do computador.
+@st.cache_resource(show_spinner=False)
+def cofre_de_arquivos() -> dict:
+    return {}
+
+
+def guardar_arquivo(nome: str, conteudo: bytes) -> None:
+    codigo = hashlib.sha1(conteudo).hexdigest()[:16]
+    cofre = cofre_de_arquivos()
+    cofre.pop(codigo, None)
+    cofre[codigo] = {"nome": nome, "conteudo": conteudo}
+    while len(cofre) > 3:  # guarda só as 3 últimas planilhas
+        cofre.pop(next(iter(cofre)))
+    st.session_state["arquivo"] = cofre[codigo]
+    st.query_params["arquivo"] = codigo
+
+
+def restaurar_arquivo() -> None:
+    codigo = st.query_params.get("arquivo")
+    if "arquivo" not in st.session_state and codigo in cofre_de_arquivos():
+        st.session_state["arquivo"] = cofre_de_arquivos()[codigo]
+
+
+def logo_html() -> str:
+    if ICONE_ARQUIVO is None:
+        return icone("grafico")
+    tipo = {"svg": "svg+xml", "ico": "x-icon", "jpg": "jpeg"}.get(ICONE_ARQUIVO.suffix[1:], ICONE_ARQUIVO.suffix[1:])
+    dados = base64.b64encode(ICONE_ARQUIVO.read_bytes()).decode()
+    return f'<img src="data:image/{tipo};base64,{dados}" alt="">'
 
 
 def voltar_ao_inicio() -> None:
     st.session_state.clear()
+    st.query_params.clear()
     st.rerun()
 
 
 # ==========================================================
 # 7. APLICATIVO
 # ==========================================================
-html_bloco(CSS)
-st.html(FX_JS, unsafe_allow_javascript=True)
+injetar_estilo()
+restaurar_arquivo()
 
 if "arquivo" not in st.session_state:
     tela_boas_vindas()
@@ -856,7 +568,7 @@ nome_arquivo, conteudo = arquivo["nome"], arquivo["conteudo"]
 # ---------- Barra lateral: arquivo ----------
 with st.sidebar:
     html_bloco(f"""
-    <div class="marca"><div class="marca-logo">{icone("grafico")}</div>
+    <div class="marca"><div class="marca-logo">{logo_html()}</div>
     <div><div class="marca-nome">Dashboard</div><div class="marca-sub">Automático</div></div></div>
     <div class="arquivo-chip"><div class="ico">{icone("arquivo")}</div>
     <div style="min-width:0"><div class="nome" title="{esc(nome_arquivo)}">{esc(nome_arquivo)}</div>
@@ -1014,10 +726,10 @@ if cat_principal:
     frequencias = como_texto(filtrado[cat_principal]).value_counts()
     lider, qtd_lider = frequencias.index[0], int(frequencias.iloc[0])
     pct_lider = qtd_lider / n_filtrado * 100
-    cartoes.append(kpi("azul", "estrela", f"Mais frequente · {cat_principal}", lider,
+    cartoes.append(kpi("azul-escuro", "estrela", f"Mais frequente · {cat_principal}", lider,
                        f"<b>{fmt(qtd_lider)}</b> registros ({fmt(pct_lider, 0)}%)", pct_lider, texto=True))
 else:
-    cartoes.append(kpi("azul", "estrela", "Colunas", fmt(df.shape[1]), "na planilha"))
+    cartoes.append(kpi("azul-escuro", "estrela", "Colunas", fmt(df.shape[1]), "na planilha"))
 
 html_bloco(f'<div class="bento">{"".join(cartoes)}</div>')
 
@@ -1114,7 +826,13 @@ if datas:
 st.write("")
 aba_dados, aba_resumo = st.tabs(["📋  Dados", "🔎  Resumo das colunas"])
 with aba_dados:
-    st.dataframe(filtrado, width="stretch", height=440, hide_index=True)
+    formato_datas = {
+        c: st.column_config.DatetimeColumn(
+            c, format="DD/MM/YYYY HH:mm" if (filtrado[c].dropna().dt.normalize() != filtrado[c].dropna()).any()
+            else "DD/MM/YYYY")
+        for c in datas
+    }
+    st.dataframe(filtrado, width="stretch", height=440, hide_index=True, column_config=formato_datas)
     st.download_button(
         "⬇  Baixar dados filtrados (CSV para Excel)",
         data=filtrado.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
