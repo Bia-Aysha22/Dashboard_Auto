@@ -158,8 +158,8 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div{ border-radius
 
 .passos{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:16px; margin:34px 0 10px; animation:sobe .9s ease both; }
 .passo{ background:#fff; border:1px solid var(--borda); border-radius:var(--raio); padding:22px; box-shadow:var(--sombra);
-  transition:transform .25s ease, box-shadow .25s ease; position:relative; overflow:hidden; }
-.passo:hover{ transform:translateY(-4px); box-shadow:var(--sombra-hover); }
+  position:relative; }
+.passo:hover{ box-shadow:var(--sombra-hover); }
 .passo .num{ width:30px; height:30px; border-radius:9px; display:grid; place-items:center; font-weight:800; font-size:13px;
   background:var(--tint); color:var(--c-forte); }
 .passo h4{ margin:14px 0 4px; font-size:16px; font-weight:700; color:var(--tinta); padding:0; }
@@ -184,11 +184,10 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div{ border-radius
 
 /* ---------- Cartões de métricas (bento) ---------- */
 .bento{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; margin-bottom:18px; animation:sobe .6s ease both; }
-.kpi{ background:var(--card); border:1px solid var(--borda); border-radius:var(--raio); padding:20px 22px;
-  box-shadow:var(--sombra); position:relative; overflow:hidden; transition:transform .25s ease, box-shadow .25s ease; }
-.kpi:hover{ transform:translateY(-3px); box-shadow:var(--sombra-hover); }
-.kpi::after{ content:""; position:absolute; width:160px; height:160px; right:-60px; top:-70px; border-radius:50%;
-  background:radial-gradient(circle, var(--c) 0%, transparent 70%); opacity:.13; }
+.kpi{ border:1px solid var(--borda); border-radius:var(--raio); padding:20px 22px;
+  background:radial-gradient(170px circle at calc(100% + 20px) -40px, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%), var(--card);
+  box-shadow:var(--sombra); position:relative; }
+.kpi:hover{ box-shadow:var(--sombra-hover); }
 .kpi-topo{ display:flex; align-items:center; gap:10px; }
 .kpi-icone{ width:34px; height:34px; border-radius:10px; display:grid; place-items:center; background:var(--tint); color:var(--c-forte); flex-shrink:0; }
 .kpi-icone svg{ width:17px; height:17px; }
@@ -225,7 +224,203 @@ div[data-baseweb="select"] > div, div[data-baseweb="input"] > div{ border-radius
 
 @media (max-width: 1100px){ .bento{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
 @media (max-width: 720px){ .bento, .passos{ grid-template-columns:1fr; } .estatisticas{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+
+/* =========================================================
+   ANIMAÇÕES INTERATIVAS (controladas pelo JS do FX_JS)
+   ========================================================= */
+
+/* Spotlight que segue o mouse + borda luminosa (estilo 21st.dev) */
+.kpi, .passo, .estatistica, [class*="st-key-card"], [data-testid="stFileUploaderDropzone"]{ position:relative; isolation:isolate; }
+.kpi::before, .passo::before, .estatistica::before, [class*="st-key-card"]::before, [data-testid="stFileUploaderDropzone"]::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:0;
+  background:radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(30,136,229,.09), transparent 45%);
+  opacity:0; transition:opacity .35s ease;
+}
+.kpi::after, .passo::after, [class*="st-key-card"]::after, [data-testid="stFileUploaderDropzone"]::after{
+  content:""; position:absolute; inset:-1px; border-radius:inherit; padding:1.5px; pointer-events:none; z-index:2;
+  background:radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(30,136,229,.95), rgba(67,160,71,.65) 35%, rgba(253,216,53,.4) 55%, transparent 72%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity:0; transition:opacity .35s ease;
+}
+.fx-ativo::before, .fx-ativo::after{ opacity:1 !important; }
+.kpi > *, .passo > *, .estatistica > *, [class*="st-key-card"] > *{ position:relative; z-index:1; }
+
+/* Inclinação 3D */
+.kpi, .passo{ transform-style:preserve-3d; will-change:transform;
+  transition:transform .55s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
+.fx-tilt{ transition:transform .12s ease-out, box-shadow .3s ease; }
+.kpi .kpi-valor, .passo h4{ transform:translateZ(18px); }
+.kpi .kpi-icone, .passo .num{ transform:translateZ(28px); transition:transform .3s ease; }
+.fx-ativo .kpi-icone, .fx-ativo .num{ transform:translateZ(28px) scale(1.12) rotate(-6deg); }
+
+/* Barra de progresso dos KPIs enchendo */
+@keyframes enche{ from{ transform:scaleX(0); } }
+.kpi-trilho span{ transform-origin:left; animation:enche 1.3s cubic-bezier(.2,.8,.2,1) .25s both; }
+
+/* Entrada em cascata dos cartões */
+.bento .kpi{ animation:sobe .7s cubic-bezier(.2,.8,.2,1) both; }
+.bento .kpi:nth-child(2){ animation-delay:.08s; } .bento .kpi:nth-child(3){ animation-delay:.16s; } .bento .kpi:nth-child(4){ animation-delay:.24s; }
+
+/* Título da tela inicial: palavras surgindo + brilho no degradê */
+@keyframes revela{ from{ opacity:0; transform:translateY(28px) rotate(3deg); filter:blur(8px); } }
+@keyframes brilho{ to{ background-position:200% center; } }
+.hero h1 .palavra{ display:inline-block; animation:revela .9s cubic-bezier(.2,.8,.2,1) both; animation-delay:calc(var(--i) * 75ms); }
+.hero h1 .grad{ background:linear-gradient(90deg, #1E88E5, #43A047, #F9A825, #43A047, #1E88E5); background-size:200% auto;
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  animation:revela .9s cubic-bezier(.2,.8,.2,1) both, brilho 6s linear infinite; animation-delay:calc(var(--i) * 75ms), 0s; }
+.hero p{ animation:sobe .9s ease .55s both; }
+
+/* Aurora que segue o mouse (tela inicial) */
+#fx-aurora{ position:fixed; left:0; top:0; width:620px; height:620px; margin:-310px 0 0 -310px; border-radius:50%;
+  pointer-events:none; z-index:0; opacity:0; transition:opacity .6s ease; filter:blur(40px);
+  background:radial-gradient(circle at 35% 35%, rgba(30,136,229,.22), transparent 55%),
+             radial-gradient(circle at 70% 60%, rgba(67,160,71,.18), transparent 55%),
+             radial-gradient(circle at 45% 80%, rgba(253,216,53,.20), transparent 55%); }
+.stApp .block-container{ position:relative; z-index:1; }
+
+/* Botão de upload "magnético" */
+[data-testid="stFileUploaderDropzone"] button{ transition:transform .25s cubic-bezier(.2,.8,.2,1), background .2s ease; position:relative; z-index:3; }
+
+/* Mini-gráficos da tela inicial dançam no hover */
+@keyframes equaliza{ 0%{ transform:scaleY(.45); } 100%{ transform:scaleY(1.08); } }
+.mini-barra{ transform-origin:bottom; }
+.passo.fx-ativo .mini-barra{ animation:equaliza .55s ease-in-out infinite alternate; }
+.passo.fx-ativo .mini-barra:nth-child(2){ animation-delay:.12s; } .passo.fx-ativo .mini-barra:nth-child(3){ animation-delay:.24s; }
+.passo.fx-ativo .mini-barra:nth-child(4){ animation-delay:.36s; } .passo.fx-ativo .mini-barra:nth-child(5){ animation-delay:.48s; }
+.mini-chip{ transition:transform .3s cubic-bezier(.2,.8,.2,1); }
+.passo.fx-ativo .mini-chip:nth-child(1){ transform:translateY(-6px) rotate(-4deg); }
+.passo.fx-ativo .mini-chip:nth-child(3){ transform:translateY(-4px) rotate(4deg); }
+.mini-arquivo{ transition:all .3s ease; }
+.passo.fx-ativo .mini-arquivo{ background:#E3F2FD; transform:scale(1.03); }
+
+/* Gráficos: barras crescendo e rosca girando ao aparecer */
+@keyframes cresceY{ from{ transform:scaleY(0); } }
+@keyframes cresceX{ from{ transform:scaleX(0); } }
+@keyframes gira{ from{ transform:rotate(-90deg) scale(.6); opacity:0; } }
+@keyframes desenha{ from{ clip-path:inset(0 100% 0 0); } to{ clip-path:inset(0 0 0 0); } }
+.st-key-g_pico .bars path{ transform-box:fill-box; transform-origin:50% 100%; animation:cresceY .9s cubic-bezier(.2,.8,.2,1) both; }
+.st-key-g_ranking .bars path, .st-key-g_media .bars path, .st-key-g_composicao .bars path{
+  transform-box:fill-box; transform-origin:0 50%; animation:cresceX .9s cubic-bezier(.2,.8,.2,1) both; }
+.st-key-g_rosca .pielayer{ transform-box:fill-box; transform-origin:center; animation:gira 1.1s cubic-bezier(.2,.8,.2,1) both; }
+.st-key-g_tempo .scatterlayer{ animation:desenha 1.4s cubic-bezier(.4,0,.2,1) both; }
+/*ATRASOS_BARRAS*/
+
+/* Fade nos demais gráficos ao passar o mouse sobre um ponto (foco) */
+.js-plotly-plot .bars .point path{ transition:opacity .2s ease, filter .2s ease; }
+.js-plotly-plot .bars .point:hover path{ filter:brightness(1.08) saturate(1.15); }
+
+/* Esconde o bloco técnico que carrega o JS */
+[data-testid="stElementContainer"]:has(#fx-motor){ display:none; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ animation:none !important; transition:none !important; }
+}
 </style>
+"""
+
+# Atraso em cascata para as barras dos gráficos (uma barra depois da outra)
+CSS = CSS.replace("/*ATRASOS_BARRAS*/", "\n".join(
+    f".bars .point:nth-child({i}) path{{ animation-delay:{(i - 1) * 0.035:.3f}s; }}" for i in range(2, 41)
+))
+
+# ==========================================================
+# 2b. MOTOR DE ANIMAÇÕES (JavaScript)
+# ==========================================================
+FX_JS = """
+<div id="fx-motor"></div>
+<script>
+(() => {
+  const w = window;
+  if (w.__dashFx) return;           // instala só uma vez, mesmo com os reruns do Streamlit
+  w.__dashFx = true;
+  const doc = document;
+  const calmo = w.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const SPOT = '.kpi, .passo, .estatistica, [class*="st-key-card"], [data-testid="stFileUploaderDropzone"]';
+  const TILT = '.kpi, .passo';
+  const MAX_GRAUS = 7;
+  let atual = null;
+
+  function solta(el) {
+    el.classList.remove('fx-ativo', 'fx-tilt');
+    if (el.matches(TILT)) el.style.transform = '';
+    const botao = el.matches('[data-testid="stFileUploaderDropzone"]') && el.querySelector('button');
+    if (botao) botao.style.transform = '';
+  }
+
+  // ---- Spotlight, borda luminosa, inclinação 3D e botão magnético ----
+  doc.addEventListener('pointermove', (e) => {
+    const el = e.target.closest && e.target.closest(SPOT);
+    if (atual && atual !== el) solta(atual);
+    atual = el;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    el.style.setProperty('--mx', x + 'px');
+    el.style.setProperty('--my', y + 'px');
+    el.classList.add('fx-ativo');
+    if (calmo) return;
+
+    if (el.matches(TILT)) {
+      const rx = ((y / r.height) - 0.5) * -2 * MAX_GRAUS;
+      const ry = ((x / r.width) - 0.5) * 2 * MAX_GRAUS;
+      el.classList.add('fx-tilt');
+      el.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-4px)`;
+    }
+    if (el.matches('[data-testid="stFileUploaderDropzone"]')) {
+      const botao = el.querySelector('button');
+      if (botao) {
+        const b = botao.getBoundingClientRect();
+        const dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2);
+        botao.style.transform = `translate(${(dx * 0.12).toFixed(1)}px, ${(dy * 0.18).toFixed(1)}px)`;
+      }
+    }
+  }, { passive: true });
+  doc.documentElement.addEventListener('pointerleave', () => { if (atual) solta(atual); atual = null; });
+
+  // ---- Aurora que segue o mouse (somente na tela inicial) ----
+  const aurora = doc.createElement('div');
+  aurora.id = 'fx-aurora';
+  doc.body.appendChild(aurora);
+  let ax = w.innerWidth / 2, ay = w.innerHeight / 3, mx = ax, my = ay;
+  doc.addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; }, { passive: true });
+  (function anima() {
+    const naInicial = !!doc.querySelector('.hero');
+    aurora.style.opacity = naInicial && !calmo ? '1' : '0';
+    if (naInicial) {
+      ax += (mx - ax) * 0.06; ay += (my - ay) * 0.06;   // segue com suavidade (lerp)
+      aurora.style.transform = `translate(${ax}px, ${ay}px)`;
+    }
+    requestAnimationFrame(anima);
+  })();
+
+  // ---- Números que "contam" até o valor final ----
+  function formata(v, casas, sufixo) {
+    return v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }) + sufixo;
+  }
+  function conta(el) {
+    const alvo = parseFloat(el.dataset.alvo);
+    if (isNaN(alvo) || el.dataset.ok === el.dataset.alvo) return;
+    el.dataset.ok = el.dataset.alvo;
+    const casas = parseInt(el.dataset.casas || '0', 10), sufixo = el.dataset.sufixo || '';
+    if (calmo) { el.textContent = formata(alvo, casas, sufixo); return; }
+    const t0 = performance.now(), dur = 1200;
+    (function passo(t) {
+      const p = Math.min(1, (t - t0) / dur), suave = 1 - Math.pow(1 - p, 4);
+      el.textContent = formata(alvo * suave, casas, sufixo);
+      if (p < 1) requestAnimationFrame(passo);
+    })(t0);
+  }
+  let agendado = false;
+  new MutationObserver(() => {
+    if (agendado) return;
+    agendado = true;
+    requestAnimationFrame(() => { agendado = false; doc.querySelectorAll('[data-alvo]').forEach(conta); });
+  }).observe(doc.body, { childList: true, subtree: true });
+  doc.querySelectorAll('[data-alvo]').forEach(conta);
+})();
+</script>
 """
 
 # Esconde a barra lateral apenas na tela de boas-vindas
@@ -564,12 +759,37 @@ def grafico_tempo(serie_datas: pd.Series):
 # ==========================================================
 # 6. TELA DE BOAS-VINDAS
 # ==========================================================
+def titulo_animado() -> str:
+    palavras = [("Sua", False), ("planilha", False), ("vira", False), ("um", False),
+                ("painel", True), ("bonito", True), ("em", False), ("segundos", False)]
+    return " ".join(
+        f'<span class="{"palavra grad" if destaque else "palavra"}" style="--i:{i}">{p}</span>'
+        for i, (p, destaque) in enumerate(palavras)
+    )
+
+
+def numero_animado(valor, casas: int = 0, sufixo: str = "") -> str:
+    """Atributos para o JS animar a contagem do número até o valor final."""
+    if valor is None or pd.isna(valor):
+        return ""
+    return f' data-alvo="{float(valor)}" data-casas="{casas}" data-sufixo="{esc(sufixo)}"'
+
+
+def casas_auto(valor) -> int:
+    if valor is None or pd.isna(valor):
+        return 0
+    v = float(valor)
+    if abs(v) >= 1000 or v.is_integer():
+        return 0
+    return 2 if abs(v) < 100 else 1
+
+
 def tela_boas_vindas() -> None:
     html_bloco(CSS_SEM_LATERAL)
     html_bloco(f"""
     <div class="hero">
       <span class="hero-badge"><i></i>Dashboard Automático</span>
-      <h1>Sua planilha vira um <span class="grad">painel bonito</span> em segundos</h1>
+      <h1>{titulo_animado()}</h1>
       <p>Arraste um arquivo <b>.xlsx</b>, <b>.xls</b> ou <b>.csv</b> abaixo. Os gráficos, indicadores
       e filtros são montados automaticamente — sem fórmulas, sem configuração.</p>
     </div>
@@ -624,6 +844,7 @@ def voltar_ao_inicio() -> None:
 # 7. APLICATIVO
 # ==========================================================
 html_bloco(CSS)
+st.html(FX_JS, unsafe_allow_javascript=True)
 
 if "arquivo" not in st.session_state:
     tela_boas_vindas()
@@ -764,25 +985,28 @@ celulas_vazias = int(filtrado.isna().sum().sum())
 completude = (1 - celulas_vazias / filtrado.size) * 100 if filtrado.size else 0
 
 
-def kpi(cor, nome_icone, rotulo, valor, rodape, barra=None, texto=False):
+def kpi(cor, nome_icone, rotulo, valor, rodape, barra=None, texto=False, animar=""):
     trilho = f'<div class="kpi-trilho"><span style="width:{barra:.1f}%"></span></div>' if barra is not None else ""
     classe_valor = "kpi-valor texto" if texto else "kpi-valor"
     return (f'<div class="kpi cor-{cor}"><div class="kpi-topo"><div class="kpi-icone">{icone(nome_icone)}</div>'
             f'<div class="kpi-rotulo" title="{esc(rotulo)}">{esc(rotulo)}</div></div>'
-            f'<div class="{classe_valor}" title="{esc(valor)}">{esc(valor)}</div>'
+            f'<div class="{classe_valor}" title="{esc(valor)}"{animar}>{esc(valor)}</div>'
             f'<div class="kpi-rodape">{rodape}</div>{trilho}</div>')
 
 
 cartoes = [
     kpi("azul", "linhas", "Registros", fmt(n_filtrado),
-        f"<b>{fmt(pct_registros, 0)}%</b> do total de {fmt(total)}", pct_registros),
+        f"<b>{fmt(pct_registros, 0)}%</b> do total de {fmt(total)}", pct_registros,
+        animar=numero_animado(n_filtrado)),
     kpi("verde", "check", "Dados preenchidos", f"{fmt(completude, 1)}%",
-        f"<b>{fmt(celulas_vazias)}</b> células vazias", completude),
+        f"<b>{fmt(celulas_vazias)}</b> células vazias", completude,
+        animar=numero_animado(round(completude, 1), 1, "%")),
 ]
 if num_principal:
     serie = filtrado[num_principal].dropna()
     cartoes.append(kpi("amarelo", "tendencia", f"Média · {num_principal}", fmt_auto(serie.mean()),
-                       f"mediana <b>{fmt_auto(serie.median())}</b> · máx. <b>{fmt_auto(serie.max())}</b>"))
+                       f"mediana <b>{fmt_auto(serie.median())}</b> · máx. <b>{fmt_auto(serie.max())}</b>",
+                       animar=numero_animado(serie.mean(), casas_auto(serie.mean()))))
 else:
     cartoes.append(kpi("amarelo", "tendencia", "Colunas", fmt(df.shape[1]),
                        f"<b>{len(categoricas)}</b> categorias · <b>{len(datas)}</b> datas"))
@@ -813,7 +1037,7 @@ with col_a:
             st.plotly_chart(fig, width="stretch", config=CONFIG_GRAFICO, key="g_pico")
             html_bloco(
                 '<div class="estatisticas">'
-                + "".join(f'<div class="estatistica"><span>{r}</span><b>{fmt_auto(v)}</b></div>' for r, v in [
+                + "".join(f'<div class="estatistica"><span>{r}</span><b{numero_animado(v, casas_auto(v))}>{fmt_auto(v)}</b></div>' for r, v in [
                     ("Média", serie.mean()), ("Mediana", serie.median()),
                     ("Mínimo", serie.min()), ("Máximo", serie.max())])
                 + "</div>"
