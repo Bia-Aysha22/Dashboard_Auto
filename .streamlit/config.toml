@@ -9,6 +9,8 @@ toolbarMode = "minimal"
 
 [server]
 maxUploadSize = 300   # MB
+# Só este computador acessa o painel (ninguém da mesma rede Wi-Fi consegue abrir)
+address = "localhost"
 
 [theme]
 baseRadius = "12px"

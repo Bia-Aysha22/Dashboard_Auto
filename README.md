@@ -67,8 +67,10 @@ Arquivos CSV podem usar `,` ou `;` como separador, e vírgula como casa decimal.
 
 ## 🔒 Privacidade
 
-- A planilha é lida **apenas no seu computador**, pelo servidor local do Streamlit (`localhost`).
-- Nenhum dado é enviado para a internet. A única coisa baixada da internet é a fonte das letras (Google Fonts); sem conexão, o painel usa a fonte do sistema.
+- A planilha é lida **apenas no seu computador**, pelo servidor local do Streamlit.
+- O painel só aceita acesso do próprio computador (`server.address = "localhost"`). Outras pessoas na mesma rede Wi-Fi não conseguem abri-lo.
+- A coleta de estatísticas de uso do Streamlit está desligada (`gatherUsageStats = false`).
+- Nenhum dado da planilha é enviado para a internet. A única coisa baixada da internet é a fonte das letras (Google Fonts); sem conexão, o painel usa a fonte do sistema.
 - O `.gitignore` do projeto impede que planilhas (`.xlsx`, `.xls`, `.csv`) sejam enviadas ao GitHub por engano.
 
 ---
