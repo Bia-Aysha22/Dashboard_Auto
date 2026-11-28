@@ -28,11 +28,13 @@ Há duas formas de usar. Para quem não mexe com computador, use a **versão apl
 
 ### Opção A — Versão aplicativo (recomendada)
 
-Não precisa instalar nada, nem ser administrador, nem ter internet.
+Não precisa instalar nada, nem ser administrador, nem ter internet. Funciona em **Windows 10 e 11** (64 bits).
 
-1. Receba o arquivo **`Dashboard Auto.zip`** (gerado com o `empacotar.py`, veja abaixo).
-2. Clique com o botão direito → *Extrair tudo*. Não abra de dentro do ZIP.
-3. Na pasta extraída, dê dois cliques em **`Abrir Dashboard`**. Se o Windows perguntar, clique em *Executar*.
+1. Receba o arquivo **`Dashboard Auto.zip`** **no computador** (veja [Como enviar](#-como-enviar-para-alguém)) e baixe-o.
+2. Clique com o botão direito no ZIP → *Extrair tudo...*. Sugestão: extraia em **Documentos**, não em Downloads, para a pasta não ser apagada numa limpeza.
+3. Na pasta extraída, dê dois cliques em **`Abrir Dashboard`**.
+   - Se aparecer *"Deseja executar este arquivo?"*, clique em **Executar**.
+   - Se aparecer *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**. Esse aviso aparece com qualquer arquivo baixado da internet; só acontece na primeira vez.
 4. O painel abre numa **janela própria**, com cara de aplicativo.
    Na primeira vez, um atalho **Dashboard Auto** com o ícone é criado na Área de Trabalho.
 5. Para fechar, feche a janela. O painel se desliga sozinho depois de 1 minuto.
@@ -181,8 +183,21 @@ Como o `iniciar.py` funciona:
 - desliga o servidor quando nenhuma janela fica aberta por 1 minuto;
 - grava as mensagens em `%TEMP%\dashboard_auto.log`.
 
-> **Envie por link** (Google Drive, OneDrive, WeTransfer), não como anexo: e-mails de empresa costumam bloquear ZIPs com `.bat` dentro.
 > A pasta `dist/` não vai para o GitHub.
+
+---
+
+## 📤 Como enviar para alguém
+
+Envie **só o `dist/Dashboard Auto.zip`** (≈ 120 MB). Quem recebe precisa abrir num **computador com Windows**: no celular ou no Mac não funciona.
+
+| Meio | Como | Observação |
+|---|---|---|
+| **WhatsApp** | Clipe 📎 → **Documento** → escolha o ZIP | Aceita arquivos de até 2 GB. A pessoa baixa pelo **WhatsApp Web** ou **WhatsApp Desktop** no computador. |
+| **Google Drive / OneDrive** | Envie o arquivo e compartilhe o link | Bom se o WhatsApp Web for bloqueado no computador do trabalho. |
+| **E-mail** | Evite | O ZIP passa do limite de anexo e e-mails de empresa costumam bloquear arquivos `.bat`. |
+
+O ZIP **não contém nenhuma planilha**, só o programa. Os dados ficam no computador de quem usa.
 
 ---
 

@@ -69,6 +69,9 @@ COMO ABRIR
      (Nao abra de dentro do ZIP.)
   2. Na pasta extraida, de dois cliques em "Abrir Dashboard".
      - Se o Windows perguntar se deseja executar, clique em "Executar".
+     - Se aparecer "O Windows protegeu o computador", clique em
+       "Mais informacoes" e depois em "Executar assim mesmo".
+       (Acontece so na primeira vez, com qualquer arquivo baixado.)
   3. O painel abre numa janela propria. Arraste a sua planilha para ele.
 
   Na primeira vez, um atalho "{NOME}" com o icone e criado na Area de Trabalho.
