@@ -39,13 +39,17 @@ if __name__ == "__main__" and not runtime.exists():
 # ==========================================================
 # 1. CONFIGURAÇÃO GERAL
 # ==========================================================
-# Coloque uma imagem em assets/icone.png para usá-la como ícone da aba e da marca.
-ICONE_ARQUIVO = next((ASSETS / n for n in ("icone.png", "icone.ico", "icone.jpg", "icone.svg")
-                      if (ASSETS / n).exists()), None)
+# Identidade visual (pasta assets/):
+#   Logo-Dashboard_Auto.svg → logo com o nome (tela inicial e barra lateral)
+#   App-Dashboard_Auto.svg  → símbolo das barras (origem dos ícones abaixo)
+#   icone.png / icone.ico   → ícone da aba do navegador e do atalho do aplicativo
+NOME_APP = "Dashboard Auto"
+LOGO_SVG = ASSETS / "Logo-Dashboard_Auto.svg"
+ICONE_ARQUIVO = ASSETS / "icone.png"
 
 st.set_page_config(
-    page_title="Dashboard Automático",
-    page_icon=str(ICONE_ARQUIVO) if ICONE_ARQUIVO else "📊",
+    page_title=NOME_APP,
+    page_icon=str(ICONE_ARQUIVO) if ICONE_ARQUIVO.exists() else "📊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -465,7 +469,7 @@ def tela_boas_vindas() -> None:
     html_bloco(CSS_SEM_LATERAL)
     html_bloco(f"""
     <div class="hero">
-      <span class="hero-badge"><i></i>Dashboard Automático</span>
+      {logo_html("hero-logo") or f'<span class="hero-badge"><i></i>{NOME_APP}</span>'}
       <h1>{titulo_animado()}</h1>
       <p>Arraste um arquivo <b>.xlsx</b>, <b>.xls</b> ou <b>.csv</b> abaixo. Os gráficos, indicadores
       e filtros são montados automaticamente — sem fórmulas, sem configuração.</p>
@@ -538,12 +542,15 @@ def restaurar_arquivo() -> None:
         st.session_state["arquivo"] = cofre_de_arquivos()[codigo]
 
 
-def logo_html() -> str:
-    if ICONE_ARQUIVO is None:
-        return icone("grafico")
-    tipo = {"svg": "svg+xml", "ico": "x-icon", "jpg": "jpeg"}.get(ICONE_ARQUIVO.suffix[1:], ICONE_ARQUIVO.suffix[1:])
-    dados = base64.b64encode(ICONE_ARQUIVO.read_bytes()).decode()
-    return f'<img src="data:image/{tipo};base64,{dados}" alt="">'
+def logo_html(classe: str) -> str:
+    """Logo com o nome. No modo noturno, as letras azul-marinho viram claras para aparecer no fundo escuro."""
+    if not LOGO_SVG.exists():
+        return ""
+    svg = asset(LOGO_SVG.name)
+    if ESCURO:
+        svg = svg.replace("#081a29", "#E6F0F8").replace("#081A29", "#E6F0F8")
+    dados = base64.b64encode(svg.encode("utf-8")).decode()
+    return f'<img class="{classe}" src="data:image/svg+xml;base64,{dados}" alt="{NOME_APP}">'
 
 
 def voltar_ao_inicio() -> None:
@@ -568,8 +575,8 @@ nome_arquivo, conteudo = arquivo["nome"], arquivo["conteudo"]
 # ---------- Barra lateral: arquivo ----------
 with st.sidebar:
     html_bloco(f"""
-    <div class="marca"><div class="marca-logo">{logo_html()}</div>
-    <div><div class="marca-nome">Dashboard</div><div class="marca-sub">Automático</div></div></div>
+    <div class="marca">{logo_html("marca-img") or
+        f'<div class="marca-logo">{icone("grafico")}</div><div class="marca-nome">{NOME_APP}</div>'}</div>
     <div class="arquivo-chip"><div class="ico">{icone("arquivo")}</div>
     <div style="min-width:0"><div class="nome" title="{esc(nome_arquivo)}">{esc(nome_arquivo)}</div>
     <div class="meta">{fmt(len(conteudo) / 1024, 0)} KB · carregado</div></div></div>
