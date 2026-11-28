@@ -1,4 +1,4 @@
-# 📊 Dashboard Automático
+<p align="center"><img src="assets/Logo-Dashboard_Auto.svg" alt="Dashboard Auto" width="420"></p>
 
 Transforme qualquer planilha em um painel interativo, sem programar.
 Arraste um arquivo **.xlsx**, **.xls** ou **.csv** e o painel monta sozinho os indicadores, os gráficos, os filtros e a tabela.
@@ -24,20 +24,35 @@ Tudo roda **no seu computador**: a planilha não é enviada para a internet.
 
 ## 🚀 Como usar (passo a passo)
 
-### 1. Instale o Python (só na primeira vez)
+Há duas formas de usar. Para quem não mexe com computador, use a **versão aplicativo**.
+
+### Opção A — Versão aplicativo (recomendada)
+
+Não precisa instalar nada, nem ser administrador, nem ter internet.
+
+1. Receba o arquivo **`Dashboard Auto.zip`** (gerado com o `empacotar.py`, veja abaixo).
+2. Clique com o botão direito → *Extrair tudo*. Não abra de dentro do ZIP.
+3. Na pasta extraída, dê dois cliques em **`Abrir Dashboard`**. Se o Windows perguntar, clique em *Executar*.
+4. O painel abre numa **janela própria**, com cara de aplicativo.
+   Na primeira vez, um atalho **Dashboard Auto** com o ícone é criado na Área de Trabalho.
+5. Para fechar, feche a janela. O painel se desliga sozinho depois de 1 minuto.
+
+### Opção B — Com o Python instalado
+
+#### 1. Instale o Python (só na primeira vez)
 
 1. Baixe o Python em **<https://www.python.org/downloads/>** (botão amarelo).
 2. Durante a instalação, **marque a caixa "Add python.exe to PATH"**. Esse passo é importante.
 3. Termine a instalação normalmente.
 
-### 2. Abra o painel
+#### 2. Abra o painel
 
 1. Extraia **toda** a pasta do ZIP (clique com o botão direito → *Extrair tudo*). Não rode de dentro do ZIP.
 2. Dê dois cliques em **`Iniciar_Dashboard.bat`**.
 3. Na primeira vez, ele instala sozinho o que precisa. Isso pode levar alguns minutos.
 4. O navegador abre com o painel. É só **arrastar a planilha** para a área indicada.
 
-### 3. Para fechar
+#### 3. Para fechar
 
 O painel fica rodando numa janela **minimizada** na barra de tarefas, chamada *"Dashboard Automatico"*.
 Feche essa janela para encerrar.
@@ -78,14 +93,19 @@ Arquivos CSV podem usar `,` ou `;` como separador, e vírgula como casa decimal.
 ## 🗂️ Estrutura do projeto
 
 ```
-Dashboard Automático/
+Dashboard Auto/
 ├── app.py                   # O painel (leitura da planilha, gráficos, filtros)
-├── Iniciar_Dashboard.bat    # Iniciador de dois cliques para Windows
+├── Iniciar_Dashboard.bat    # Iniciador de dois cliques (opção B, com Python instalado)
+├── iniciar.py               # Iniciador da versão aplicativo (janela própria, atalho, desligamento)
+├── empacotar.py             # Gera a versão aplicativo em dist/
 ├── requirements.txt         # Bibliotecas Python necessárias
 ├── assets/
 │   ├── style.css            # Todo o visual (cores, cartões, animações em CSS)
 │   ├── fx.js                # Animações que seguem o mouse + botão de tema
-│   └── icone.png            # (opcional) ícone da aba e do logo
+│   ├── Logo-Dashboard_Auto.svg  # Logo com o nome (tela inicial e barra lateral)
+│   ├── App-Dashboard_Auto.svg   # Símbolo das barras (origem dos ícones)
+│   ├── icone.png            # Ícone da aba do navegador
+│   └── icone.ico            # Ícone do atalho do aplicativo
 ├── .streamlit/
 │   └── config.toml          # Temas claro e noturno do Streamlit
 └── docs/                    # Imagens deste README
@@ -117,10 +137,10 @@ As cores estão em três lugares, um para cada parte do painel:
 Paleta principal: **Azul** `#1E88E5` · **Azul escuro** `#0D47A1` · **Verde** `#43A047` · **Amarelo** `#FDD835`.
 No modo noturno, o fundo usa azul petróleo `#081A29` e os cartões `#0E2638`.
 
-### Ícone personalizado
+### Logo e ícones
 
-Coloque uma imagem em `assets/icone.png` (quadrada, 256×256 px ou mais). Também são aceitos `.ico`, `.jpg` e `.svg`.
-Ela aparece na aba do navegador e no logo da barra lateral.
+- **`Logo-Dashboard_Auto.svg`** aparece na tela inicial e na barra lateral. No modo noturno, o `app.py` troca a cor das letras (`#081a29`) por um tom claro, para elas não sumirem no fundo escuro. Se mudar a cor das letras no logo, atualize essa troca em `logo_html()`.
+- **`icone.png`** (aba do navegador) e **`icone.ico`** (atalho do aplicativo) foram gerados a partir do `App-Dashboard_Auto.svg`. Se o símbolo mudar, exporte de novo um PNG quadrado de 256 px e um `.ico` com os tamanhos 16 a 256 px.
 
 ### Animações
 
@@ -136,12 +156,33 @@ Ela aparece na aba do navegador e no logo da barra lateral.
 O Streamlit guarda o tema escolhido no navegador (`localStorage`, chave `stActiveTheme-/-v2`).
 O botão troca esse valor e recarrega a página. Para a planilha não se perder na recarga, o `app.py` a mantém na memória do servidor local e a identifica por um código na barra de endereço (`?arquivo=...`). Ficam guardadas as 3 últimas planilhas, só enquanto o painel estiver aberto.
 
-### Empacotar para enviar a alguém
+### Gerar a versão aplicativo
 
-Compacte em um ZIP: `app.py`, `Iniciar_Dashboard.bat`, `requirements.txt` e as pastas `assets/` e `.streamlit/`.
+```bash
+python empacotar.py
+```
 
-> A pasta `.streamlit` começa com ponto e pode ficar oculta no Windows Explorer.
-> Ative *Exibir → Itens ocultos* para conferir se ela entrou no ZIP.
+O script baixa o Python incorporável oficial (mesma versão do Python que rodou o script), instala as bibliotecas dentro dele, copia o painel e gera:
+
+```
+dist/
+├── Dashboard Auto/          # pasta pronta (≈ 345 MB)
+│   ├── Abrir Dashboard.bat
+│   ├── LEIA-ME.txt
+│   └── sistema/             # Python + bibliotecas + painel
+└── Dashboard Auto.zip       # o mesmo, para enviar (≈ 120 MB)
+```
+
+Como o `iniciar.py` funciona:
+
+- abre o painel numa janela de aplicativo do Edge (ou do Chrome; se nenhum existir, no navegador padrão);
+- se o painel já estiver aberto, só abre a janela de novo;
+- cria o atalho na Área de Trabalho na primeira vez e o refaz se a pasta mudar de lugar;
+- desliga o servidor quando nenhuma janela fica aberta por 1 minuto;
+- grava as mensagens em `%TEMP%\dashboard_auto.log`.
+
+> **Envie por link** (Google Drive, OneDrive, WeTransfer), não como anexo: e-mails de empresa costumam bloquear ZIPs com `.bat` dentro.
+> A pasta `dist/` não vai para o GitHub.
 
 ---
 

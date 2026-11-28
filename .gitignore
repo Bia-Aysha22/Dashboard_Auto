@@ -6,3 +6,8 @@
 # Python
 __pycache__/
 *.pyc
+
+# Versão aplicativo gerada pelo empacotar.py
+dist/
+build/
+.atalho_criado
